@@ -1,0 +1,13 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "Credenza",
+  "outputfilename": "Credenza",
+  "frontend:dir": "frontend",
+  "frontend:install": "",
+  "frontend:build": "",
+  "info": {
+    "productName": "Credenza",
+    "productVersion": "0.1.0",
+    "comments": "Terminals already authed to a cloud context"
+  }
+}

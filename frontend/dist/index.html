@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="dark">
+  <title>Credenza</title>
+  <link rel="icon" type="image/png" href="icon-32.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="setup" class="pane hidden">
+  <div class="card narrow">
+    <h1>Credenza</h1>
+    <p class="muted">No vault yet. Credenza keys it to this machine's keystore, so a
+       copy of the vault file is useless anywhere else.</p>
+    <label>Passphrase <span class="muted">(optional - only if this machine has no keystore)</span></label>
+    <input type="password" id="setup-pass" placeholder="leave blank to use the OS keystore">
+    <button class="primary" onclick="doInit()">Create vault</button>
+    <div class="err" id="setup-err"></div>
+  </div>
+</div>
+
+<div id="unlock" class="pane hidden">
+  <div class="card narrow">
+    <h1>Credenza</h1>
+    <p class="muted">Vault is passphrase-protected.</p>
+    <input type="password" id="unlock-pass" placeholder="passphrase">
+    <button class="primary" onclick="doUnlock()">Unlock</button>
+    <div class="err" id="unlock-err"></div>
+  </div>
+</div>
+
+<div id="main" class="hidden">
+  <nav>
+    <div class="brand"><img src="icon-128.png" alt=""> Credenza</div>
+    <button class="tab active" data-tab="contexts">Contexts</button>
+    <button class="tab" data-tab="creds">Credentials</button>
+    <button class="tab" data-tab="tools">Tools</button>
+    <div class="spacer"></div>
+    <span class="muted small" id="vault-path"></span>
+    <span class="muted small" id="build-ver"></span>
+  </nav>
+
+  <section id="tab-contexts" class="tab-body">
+    <div class="row-head">
+      <h2>Contexts</h2>
+      <button onclick="showContextForm()">New context</button>
+    </div>
+    <div id="ctx-list"></div>
+  </section>
+
+  <section id="tab-creds" class="tab-body hidden">
+    <div class="row-head">
+      <h2>Credentials</h2>
+      <div>
+        <button onclick="importCred()">Import JSON</button>
+        <button onclick="showCredForm()">New credential</button>
+      </div>
+    </div>
+    <div id="cred-list"></div>
+  </section>
+
+  <section id="tab-tools" class="tab-body hidden">
+    <div class="row-head">
+      <h2>Tooling</h2>
+      <button onclick="loadTools()">Re-check</button>
+    </div>
+    <div id="tool-list">checking...</div>
+  </section>
+</div>
+
+<div id="cred-form" class="modal hidden" onclick="if(event.target===this)hide('cred-form')">
+  <div class="modal-body form">
+    <div class="row-head">
+      <h3 id="cred-title">New credential</h3>
+      <div class="head-actions">
+        <button onclick="toggleCredHelp()">How do I get these?</button>
+        <button onclick="hide('cred-form')">Close</button>
+      </div>
+    </div>
+    <div id="cred-help" class="hint hidden"></div>
+    <div class="grid">
+      <div><label>Name</label><input id="k-name" placeholder="FDP"></div>
+      <div><label>Provider</label><select id="k-prov" onchange="renderFields()"></select></div>
+      <div><label>Principal type</label>
+        <select id="k-kind" onchange="renderFields()">
+          <option value="service">Service principal (secret)</option>
+          <option value="user">User principal (MFA)</option>
+        </select>
+      </div>
+    </div>
+    <div id="k-fields" class="grid"></div>
+    <div class="actions">
+      <button class="primary" onclick="saveCred()">Save</button>
+      <button onclick="hide('cred-form')">Cancel</button>
+    </div>
+    <div class="err" id="cred-err"></div>
+  </div>
+</div>
+
+<div id="ctx-form" class="modal hidden" onclick="if(event.target===this)hide('ctx-form')">
+  <div class="modal-body form">
+    <div class="row-head">
+      <h3>New context</h3>
+      <button onclick="hide('ctx-form')">Close</button>
+    </div>
+    <div class="grid">
+      <div><label>Name</label><input id="c-name" placeholder="fdp-prod"></div>
+      <div><label>Credential</label><select id="c-cred" onchange="renderTargetFields()"></select></div>
+      <div><label>Prompt colour</label>
+        <select id="c-color">
+          <option value="cyan">cyan</option>
+          <option value="green">green</option>
+          <option value="yellow">yellow</option>
+          <option value="magenta">magenta</option>
+          <option value="red">red</option>
+        </select>
+      </div>
+      <div><label>Shell</label><select id="c-shell"></select></div>
+    </div>
+    <div id="c-target-head" class="sub-head hidden"></div>
+    <div id="c-target" class="grid"></div>
+    <label class="check"><input type="checkbox" id="c-strict">
+      <span>Strict isolation <span class="muted">redirects HOME too, so no dotfiles or ssh keys</span></span></label>
+    <div class="actions">
+      <button class="primary" onclick="saveContext()">Save</button>
+      <button onclick="hide('ctx-form')">Cancel</button>
+    </div>
+    <div class="err" id="ctx-err"></div>
+  </div>
+</div>
+
+<div id="preview" class="modal hidden">
+  <div class="modal-body">
+    <div class="row-head">
+      <h3>Bootstrap script</h3>
+      <button onclick="hide('preview')">Close</button>
+    </div>
+    <pre id="preview-body"></pre>
+  </div>
+</div>
+
+<div id="install-err" class="modal hidden">
+  <div class="modal-body">
+    <div class="row-head">
+      <h3 id="ie-title">Install failed</h3>
+      <button onclick="hide('install-err')">Close</button>
+    </div>
+    <code class="cmd" id="ie-cmd" onclick="copy(this)"></code>
+    <pre id="ie-out"></pre>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

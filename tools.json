@@ -1,0 +1,357 @@
+[
+  {
+    "id": "az",
+    "label": "Azure CLI",
+    "group": "Cloud CLIs",
+    "usedFor": "Azure contexts, both shells",
+    "kind": "cli",
+    "probe": [
+      "az",
+      "version"
+    ],
+    "minVersion": "2.60.0",
+    "latest": {
+      "darwin": {
+        "brew": "azure-cli",
+        "cask": true
+      },
+      "windows": {
+        "winget": "Microsoft.AzureCLI"
+      },
+      "all": {
+        "github": "Azure/azure-cli"
+      }
+    },
+    "install": {
+      "windows": "winget install -e --id Microsoft.AzureCLI",
+      "darwin": "brew update && brew install --cask azure-cli",
+      "linux": "curl -sL https://aka.ms/InstallAzureCLIDeb | sudo bash"
+    },
+    "update": {
+      "windows": "winget upgrade -e --id Microsoft.AzureCLI",
+      "darwin": "brew update && (brew list --formula azure-cli >/dev/null 2>&1 && brew uninstall --formula azure-cli; brew upgrade --cask azure-cli || brew install --cask azure-cli)",
+      "linux": "az upgrade --yes"
+    }
+  },
+  {
+    "id": "aws",
+    "label": "AWS CLI v2",
+    "group": "Cloud CLIs",
+    "usedFor": "AWS contexts, both shells",
+    "kind": "cli",
+    "probe": [
+      "aws",
+      "--version"
+    ],
+    "minVersion": "2.15.0",
+    "latest": {
+      "all": {
+        "url": "https://raw.githubusercontent.com/aws/aws-cli/v2/CHANGELOG.rst",
+        "match": "(?m)^(\\d+\\.\\d+\\.\\d+)"
+      }
+    },
+    "install": {
+      "windows": "$p = Start-Process msiexec.exe -Wait -PassThru -ArgumentList '/i https://awscli.amazonaws.com/AWSCLIV2.msi /passive'; if ($p.ExitCode) { throw \"msiexec exited $($p.ExitCode)\" }",
+      "darwin": "curl -fsSL https://awscli.amazonaws.com/AWSCLIV2.pkg -o /tmp/AWSCLIV2.pkg && sudo installer -pkg /tmp/AWSCLIV2.pkg -target /",
+      "linux": "curl -sL 'https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip' -o awscliv2.zip && unzip -qo awscliv2.zip && sudo ./aws/install"
+    },
+    "update": {
+      "windows": "$p = Start-Process msiexec.exe -Wait -PassThru -ArgumentList '/i https://awscli.amazonaws.com/AWSCLIV2.msi /passive'; if ($p.ExitCode) { throw \"msiexec exited $($p.ExitCode)\" }",
+      "darwin": "curl -fsSL https://awscli.amazonaws.com/AWSCLIV2.pkg -o /tmp/AWSCLIV2.pkg && sudo installer -pkg /tmp/AWSCLIV2.pkg -target /",
+      "linux": "curl -sL 'https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip' -o awscliv2.zip && unzip -qo awscliv2.zip && sudo ./aws/install --update"
+    }
+  },
+  {
+    "id": "gcloud",
+    "label": "Google Cloud CLI",
+    "group": "Cloud CLIs",
+    "usedFor": "Google contexts, both shells",
+    "kind": "cli",
+    "probe": [
+      "gcloud",
+      "version"
+    ],
+    "minVersion": "460.0.0",
+    "latest": {
+      "all": {
+        "url": "https://dl.google.com/dl/cloudsdk/channels/rapid/components-2.json",
+        "match": "\"version\":\\s*\"(\\d+\\.\\d+\\.\\d+)\""
+      }
+    },
+    "install": {
+      "windows": "$f = \"$env:TEMP\\GoogleCloudSDKInstaller.exe\"; Invoke-WebRequest https://dl.google.com/dl/cloudsdk/channels/rapid/GoogleCloudSDKInstaller.exe -OutFile $f; Start-Process $f -Wait",
+      "darwin": "cd ~ && A=$(uname -m | sed 's/arm64/arm/') && curl -fsSLO https://dl.google.com/dl/cloudsdk/channels/rapid/downloads/google-cloud-cli-darwin-$A.tar.gz && tar -xf google-cloud-cli-darwin-$A.tar.gz && rm google-cloud-cli-darwin-$A.tar.gz && ./google-cloud-sdk/install.sh --quiet --path-update true",
+      "linux": "curl https://sdk.cloud.google.com | bash"
+    },
+    "update": {
+      "all": "gcloud components update --quiet"
+    }
+  },
+  {
+    "id": "kubectl",
+    "label": "kubectl",
+    "group": "Cloud CLIs",
+    "usedFor": "Kubernetes contexts",
+    "kind": "cli",
+    "probe": [
+      "kubectl",
+      "version",
+      "--client"
+    ],
+    "minVersion": "1.28.0",
+    "latest": {
+      "windows": {
+        "winget": "Kubernetes.kubectl"
+      },
+      "all": {
+        "url": "https://dl.k8s.io/release/stable.txt",
+        "match": "v?(\\d+\\.\\d+\\.\\d+)"
+      }
+    },
+    "install": {
+      "windows": "winget install -e --id Kubernetes.kubectl",
+      "darwin": "A=$(uname -m | sed 's/x86_64/amd64/') && curl -fsSLo /tmp/kubectl \"https://dl.k8s.io/release/$(curl -fsSL https://dl.k8s.io/release/stable.txt)/bin/darwin/$A/kubectl\" && chmod +x /tmp/kubectl && sudo mv /tmp/kubectl /usr/local/bin/kubectl && sudo chown root: /usr/local/bin/kubectl",
+      "linux": "sudo snap install kubectl --classic"
+    },
+    "update": {
+      "windows": "winget upgrade -e --id Kubernetes.kubectl",
+      "darwin": "A=$(uname -m | sed 's/x86_64/amd64/') && curl -fsSLo /tmp/kubectl \"https://dl.k8s.io/release/$(curl -fsSL https://dl.k8s.io/release/stable.txt)/bin/darwin/$A/kubectl\" && chmod +x /tmp/kubectl && sudo mv /tmp/kubectl /usr/local/bin/kubectl && sudo chown root: /usr/local/bin/kubectl",
+      "linux": "sudo snap refresh kubectl"
+    }
+  },
+  {
+    "id": "terraform",
+    "label": "Terraform",
+    "group": "Cloud CLIs",
+    "usedFor": "picks up the ARM_ / AWS_ / GOOGLE_ / KUBE_ env in every session",
+    "kind": "cli",
+    "probe": [
+      "terraform",
+      "version"
+    ],
+    "minVersion": "1.7.0",
+    "latest": {
+      "darwin": {
+        "brew": "hashicorp/tap/terraform"
+      },
+      "all": {
+        "url": "https://checkpoint-api.hashicorp.com/v1/check/terraform",
+        "match": "\"current_version\":\"(\\d+\\.\\d+\\.\\d+)\""
+      }
+    },
+    "install": {
+      "windows": "$v = (Invoke-RestMethod https://checkpoint-api.hashicorp.com/v1/check/terraform).current_version; $a = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'amd64' }; $d = \"$env:LOCALAPPDATA\\Programs\\terraform\"; Invoke-WebRequest \"https://releases.hashicorp.com/terraform/$v/terraform_${v}_windows_$a.zip\" -OutFile \"$env:TEMP\\terraform.zip\"; Expand-Archive \"$env:TEMP\\terraform.zip\" $d -Force; $p = [Environment]::GetEnvironmentVariable('Path', 'User'); if ($p -notlike \"*$d*\") { [Environment]::SetEnvironmentVariable('Path', \"$p;$d\", 'User') }",
+      "darwin": "brew tap hashicorp/tap && brew install hashicorp/tap/terraform",
+      "linux": "sudo snap install terraform --classic"
+    },
+    "update": {
+      "windows": "$v = (Invoke-RestMethod https://checkpoint-api.hashicorp.com/v1/check/terraform).current_version; $a = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'amd64' }; $d = \"$env:LOCALAPPDATA\\Programs\\terraform\"; Invoke-WebRequest \"https://releases.hashicorp.com/terraform/$v/terraform_${v}_windows_$a.zip\" -OutFile \"$env:TEMP\\terraform.zip\"; Expand-Archive \"$env:TEMP\\terraform.zip\" $d -Force; $p = [Environment]::GetEnvironmentVariable('Path', 'User'); if ($p -notlike \"*$d*\") { [Environment]::SetEnvironmentVariable('Path', \"$p;$d\", 'User') }",
+      "darwin": "brew tap hashicorp/tap && brew upgrade hashicorp/tap/terraform",
+      "linux": "sudo snap refresh terraform"
+    }
+  },
+  {
+    "id": "pwsh",
+    "label": "PowerShell 7",
+    "group": "Shells and terminals",
+    "usedFor": "PowerShell sessions, module checks",
+    "kind": "cli",
+    "probe": [
+      "pwsh",
+      "--version"
+    ],
+    "minVersion": "7.4.0",
+    "latest": {
+      "windows": {
+        "winget": "Microsoft.PowerShell"
+      },
+      "all": {
+        "github": "PowerShell/PowerShell"
+      }
+    },
+    "install": {
+      "windows": "winget install -e --id Microsoft.PowerShell",
+      "darwin": "V=$(curl -fsSL https://api.github.com/repos/PowerShell/PowerShell/releases/latest | sed -n 's/.*\"tag_name\": *\"v\\([^\"]*\\)\".*/\\1/p') && A=$(uname -m | sed 's/x86_64/x64/') && curl -fsSLo /tmp/powershell.pkg https://github.com/PowerShell/PowerShell/releases/download/v$V/powershell-$V-osx-$A.pkg && sudo installer -pkg /tmp/powershell.pkg -target /",
+      "linux": "sudo snap install powershell --classic"
+    },
+    "update": {
+      "windows": "winget upgrade -e --id Microsoft.PowerShell",
+      "darwin": "V=$(curl -fsSL https://api.github.com/repos/PowerShell/PowerShell/releases/latest | sed -n 's/.*\"tag_name\": *\"v\\([^\"]*\\)\".*/\\1/p') && A=$(uname -m | sed 's/x86_64/x64/') && curl -fsSLo /tmp/powershell.pkg https://github.com/PowerShell/PowerShell/releases/download/v$V/powershell-$V-osx-$A.pkg && sudo installer -pkg /tmp/powershell.pkg -target /",
+      "linux": "sudo snap refresh powershell"
+    }
+  },
+  {
+    "id": "winpowershell",
+    "label": "Windows PowerShell 5.1",
+    "group": "Shells and terminals",
+    "usedFor": "fallback when PowerShell 7 is missing",
+    "kind": "cli",
+    "os": [
+      "windows"
+    ],
+    "probe": [
+      "powershell.exe",
+      "-NoProfile",
+      "-Command",
+      "$PSVersionTable.PSVersion.ToString()"
+    ],
+    "minVersion": "5.1.0"
+  },
+  {
+    "id": "wt",
+    "label": "Windows Terminal",
+    "group": "Shells and terminals",
+    "usedFor": "session windows (falls back to a plain console)",
+    "kind": "ps",
+    "os": [
+      "windows"
+    ],
+    "probe": [
+      "(Get-AppxPackage Microsoft.WindowsTerminal).Version"
+    ],
+    "minVersion": "1.18.0",
+    "latest": {
+      "windows": {
+        "winget": "Microsoft.WindowsTerminal"
+      }
+    },
+    "install": {
+      "windows": "winget install -e --id Microsoft.WindowsTerminal"
+    },
+    "update": {
+      "windows": "winget upgrade -e --id Microsoft.WindowsTerminal"
+    }
+  },
+  {
+    "id": "Az",
+    "label": "Az module",
+    "group": "PowerShell modules",
+    "usedFor": "Azure PowerShell sessions",
+    "kind": "psmodule",
+    "minVersion": "11.0.0",
+    "latest": {
+      "all": {
+        "psgallery": "Az"
+      }
+    },
+    "install": {
+      "all": "Install-Module Az -Scope CurrentUser -Repository PSGallery -Force"
+    }
+  },
+  {
+    "id": "Az.Accounts",
+    "label": "Az.Accounts",
+    "group": "PowerShell modules",
+    "usedFor": "Connect-AzAccount, context autosave off",
+    "kind": "psmodule",
+    "minVersion": "2.15.0",
+    "latest": {
+      "all": {
+        "psgallery": "Az.Accounts"
+      }
+    },
+    "install": {
+      "all": "Install-Module Az.Accounts -Scope CurrentUser -Repository PSGallery -Force"
+    }
+  },
+  {
+    "id": "AWS.Tools.Installer",
+    "label": "AWS.Tools.Installer",
+    "group": "PowerShell modules",
+    "usedFor": "installs and updates the other AWS.Tools modules",
+    "kind": "psmodule",
+    "minVersion": "1.0.2",
+    "latest": {
+      "all": {
+        "psgallery": "AWS.Tools.Installer"
+      }
+    },
+    "install": {
+      "all": "Install-Module AWS.Tools.Installer -Scope CurrentUser -Repository PSGallery -Force"
+    }
+  },
+  {
+    "id": "AWS.Tools.Common",
+    "label": "AWS.Tools.Common",
+    "group": "PowerShell modules",
+    "usedFor": "AWS PowerShell sessions",
+    "kind": "psmodule",
+    "minVersion": "4.1.0",
+    "latest": {
+      "all": {
+        "psgallery": "AWS.Tools.Common"
+      }
+    },
+    "install": {
+      "all": "Install-Module AWS.Tools.Common -Scope CurrentUser -Repository PSGallery -Force"
+    }
+  },
+  {
+    "id": "AWS.Tools.SecurityToken",
+    "label": "AWS.Tools.SecurityToken",
+    "group": "PowerShell modules",
+    "usedFor": "role assumption from PowerShell",
+    "kind": "psmodule",
+    "minVersion": "4.1.0",
+    "latest": {
+      "all": {
+        "psgallery": "AWS.Tools.SecurityToken"
+      }
+    },
+    "install": {
+      "all": "Install-Module AWS.Tools.SecurityToken -Scope CurrentUser -Repository PSGallery -Force"
+    }
+  },
+  {
+    "id": "brew",
+    "label": "Homebrew",
+    "group": "Package managers",
+    "usedFor": "the install commands above",
+    "kind": "cli",
+    "os": [
+      "darwin"
+    ],
+    "probe": [
+      "brew",
+      "--version"
+    ],
+    "minVersion": "4.0.0",
+    "latest": {
+      "darwin": {
+        "github": "Homebrew/brew"
+      }
+    },
+    "install": {
+      "darwin": "/bin/bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
+    },
+    "update": {
+      "darwin": "brew update"
+    }
+  },
+  {
+    "id": "winget",
+    "label": "winget",
+    "group": "Package managers",
+    "usedFor": "the install commands above",
+    "kind": "cli",
+    "os": [
+      "windows"
+    ],
+    "probe": [
+      "winget",
+      "--version"
+    ],
+    "minVersion": "1.6.0",
+    "latest": {
+      "windows": {
+        "github": "microsoft/winget-cli"
+      }
+    },
+    "install": {
+      "windows": "Start-Process 'ms-windows-store://pdp/?productid=9NBLGGH4NNS1'"
+    },
+    "update": {
+      "windows": "Start-Process 'ms-windows-store://pdp/?productid=9NBLGGH4NNS1'"
+    }
+  }
+]
