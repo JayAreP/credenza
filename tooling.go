@@ -165,6 +165,7 @@ func isInteractive(t Tool, cmd string) bool {
 
 func runProbe(argv []string) string {
 	cmd := exec.Command(argv[0], argv[1:]...)
+	hideWindow(cmd)
 	done := make(chan struct{})
 	var out []byte
 	go func() {
@@ -345,6 +346,7 @@ func InstallTool(id, action string) (InstallResult, error) {
 	} else {
 		c = exec.Command("/bin/sh", "-c", cmd)
 	}
+	hideWindow(c)
 	// no stdin - anything that wants to prompt fails instead of hanging forever
 	c.Stdin = nil
 	c.Env = append(os.Environ(), "HOMEBREW_NO_ENV_HINTS=1", "NONINTERACTIVE=1")

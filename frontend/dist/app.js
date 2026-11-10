@@ -557,7 +557,7 @@ async function installCli(btn) {
   btn.textContent = 'Installing...';
   try {
     await api().InstallCLI();
-    toast('credenzacli installed');
+    toast('credenzacli installed - open a new terminal to use it');
     await loadTools();
   } catch (e) {
     showInstallErr({ label: 'credenzacli' }, 'install', '', String(e));
