@@ -31,13 +31,13 @@ func runGUI() {
 	app := NewApp()
 	err := wails.Run(&options.App{
 		Title:       "Credenza",
-		Width:       1040,
-		Height:      720,
-		MinWidth:    820,
+		Width:       1120,
+		Height:      760,
+		MinWidth:    900,
 		MinHeight:   560,
 		AssetServer: &assetserver.Options{Assets: assets},
 		// BackgroundColour: &options.RGBA{R: 237, G: 228, B: 216, A: 1}, // brand linen
-		BackgroundColour: &options.RGBA{R: 6, G: 9, B: 15, A: 1}, // neam --bg
+		BackgroundColour: &options.RGBA{R: 13, G: 15, B: 19, A: 1}, // pigpen bg
 		OnStartup:        app.startup,
 		Bind:             []interface{}{app},
 	})

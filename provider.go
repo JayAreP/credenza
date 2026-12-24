@@ -11,6 +11,8 @@ type FieldDef struct {
 	Label     string `json:"label"`
 	Sensitive bool   `json:"sensitive"`
 	Optional  bool   `json:"optional"`
+	// "service" or "user" when the field only means something for one kind
+	Kind string `json:"kind,omitempty"`
 }
 
 type Provider struct {
@@ -26,19 +28,19 @@ var providers = map[string]Provider{
 		ID: "azurerm", Label: "Azure",
 		Fields: []FieldDef{
 			{Name: "tenant_id", Label: "Tenant ID"},
-			{Name: "client_id", Label: "Client ID", Optional: true},
-			{Name: "client_secret", Label: "Client Secret", Sensitive: true, Optional: true},
-			{Name: "client_certificate_path", Label: "Certificate Path", Optional: true},
+			{Name: "client_id", Label: "Client ID", Optional: true, Kind: KindService},
+			{Name: "client_secret", Label: "Client Secret", Sensitive: true, Optional: true, Kind: KindService},
+			{Name: "client_certificate_path", Label: "Certificate Path", Optional: true, Kind: KindService},
 		},
 	},
 	"aws": {
 		ID: "aws", Label: "AWS",
 		Fields: []FieldDef{
-			{Name: "access_key_id", Label: "Access Key ID", Optional: true},
-			{Name: "secret_access_key", Label: "Secret Access Key", Sensitive: true, Optional: true},
-			{Name: "session_token", Label: "Session Token", Sensitive: true, Optional: true},
-			{Name: "sso_start_url", Label: "SSO Start URL", Optional: true},
-			{Name: "sso_region", Label: "SSO Region", Optional: true},
+			{Name: "access_key_id", Label: "Access Key ID", Kind: KindService},
+			{Name: "secret_access_key", Label: "Secret Access Key", Sensitive: true, Kind: KindService},
+			{Name: "session_token", Label: "Session Token", Sensitive: true, Optional: true, Kind: KindService},
+			{Name: "sso_start_url", Label: "Access portal URL", Kind: KindUser},
+			{Name: "sso_region", Label: "SSO Region (if not in the URL)", Optional: true, Kind: KindUser},
 		},
 	},
 	"google": {
@@ -76,6 +78,39 @@ type activation struct {
 	Pwsh  []string
 	// best effort - Az module may simply not be installed, which isn't a failure
 	PwshBest []string
+
+	// user principals only. Probe proves the cached session still works, Login
+	// gets a new one. argv, so the app can run them too
+	Probe []string
+	Login []string
+}
+
+// Sign-in for user principals. Login never opens a browser itself, it prints a
+// URL (and usually a code) so you pick the browser/profile.
+func userAuth(c *Credential, ctx *Context, f map[string]string) (probe, login []string) {
+	if c.Kind != KindUser {
+		return nil, nil
+	}
+	switch c.Provider {
+	case "azurerm":
+		login = []string{"az", "login", "--use-device-code", "--only-show-errors"}
+		if f["tenant_id"] != "" {
+			login = append(login, "--tenant", f["tenant_id"])
+		}
+		return []string{"az", "account", "get-access-token", "--output", "none"}, login
+	case "aws":
+		if f["sso_start_url"] == "" {
+			return nil, nil
+		}
+		// pkce, not device code - with a live portal/idp session in the browser
+		// it's one Allow click, no code to confirm
+		return []string{"aws", "sts", "get-caller-identity", "--output", "text"},
+			[]string{"aws", "sso", "login", "--sso-session", ssoSessionName(c), "--no-browser"}
+	case "google":
+		return []string{"gcloud", "auth", "print-access-token", "--quiet"},
+			[]string{"gcloud", "auth", "login", "--no-launch-browser"}
+	}
+	return nil, nil
 }
 
 // Map credential fields to the env vars terraform providers read. This is Anvil's
@@ -101,9 +136,15 @@ func envFor(c *Credential, ctx *Context, f map[string]string) map[string]string 
 		add("AWS_SESSION_TOKEN", f["session_token"])
 		add("AWS_REGION", ctx.Region)
 		add("AWS_DEFAULT_REGION", ctx.Region)
+		// always set, otherwise an AWS_PROFILE from the user's shell rc wins and
+		// points at a profile that doesn't exist in our config
+		// if ctx.RoleARN != "" {
+		// 	add("AWS_PROFILE", "credenza")
+		// }
 		if ctx.RoleARN != "" {
-			// the config file does the assuming, we just point at the profile
 			add("AWS_PROFILE", "credenza")
+		} else {
+			add("AWS_PROFILE", "default")
 		}
 	case "google":
 		add("GOOGLE_CREDENTIALS", f["credentials"])
@@ -120,14 +161,11 @@ func envFor(c *Credential, ctx *Context, f map[string]string) map[string]string 
 // Env vars alone only authenticate the aws cli. Everything else needs a real login.
 func activationFor(c *Credential, ctx *Context, f map[string]string, ctxDir string) activation {
 	a := activation{Files: map[string]string{}}
+	a.Probe, a.Login = userAuth(c, ctx, f)
 
 	switch c.Provider {
 	case "azurerm":
-		if c.Kind == KindUser {
-			line := fmt.Sprintf("az login --tenant %s --use-device-code --only-show-errors", shq(f["tenant_id"]))
-			a.Posix = append(a.Posix, line)
-			a.Pwsh = append(a.Pwsh, line)
-		} else {
+		if c.Kind != KindUser {
 			// secret comes from the env we already exported, so it isn't duplicated
 			// in the script text. still lands in argv at runtime - same as doing it
 			// by hand, which is the bar we set.
@@ -156,8 +194,27 @@ func activationFor(c *Credential, ctx *Context, f map[string]string, ctxDir stri
 		// profile files rather than an sts call - the cli does the assuming itself
 		// and it survives across processes in the session
 		cfg := "[default]\n"
+		// sso: the cli refreshes role creds off the sso token by itself, for as
+		// long as the identity center session lasts
+		sso := c.Kind == KindUser && f["sso_start_url"] != ""
+		ssoRegion := ssoRegionFor(f)
 		if ctx.Region != "" {
 			cfg += "region = " + ctx.Region + "\n"
+		} else if sso {
+			cfg += "region = " + ssoRegion + "\n"
+		}
+		if sso {
+			cfg += "sso_session = " + ssoSessionName(c) + "\n"
+			if ctx.SSOAccountID != "" {
+				cfg += "sso_account_id = " + ctx.SSOAccountID + "\n"
+			}
+			if ctx.SSORoleName != "" {
+				cfg += "sso_role_name = " + ctx.SSORoleName + "\n"
+			}
+			cfg += "\n[sso-session " + ssoSessionName(c) + "]\n"
+			cfg += "sso_start_url = " + normStartURL(f["sso_start_url"]) + "\n"
+			cfg += "sso_region = " + ssoRegion + "\n"
+			cfg += "sso_registration_scopes = sso:account:access\n"
 		}
 		creds := ""
 		if f["access_key_id"] != "" {
@@ -171,7 +228,11 @@ func activationFor(c *Credential, ctx *Context, f map[string]string, ctxDir stri
 		if ctx.RoleARN != "" {
 			cfg += "\n[profile credenza]\n"
 			cfg += "role_arn = " + ctx.RoleARN + "\n"
-			cfg += "source_profile = credenza-base\n"
+			if sso {
+				cfg += "source_profile = default\n"
+			} else {
+				cfg += "source_profile = credenza-base\n"
+			}
 			if ctx.ExternalID != "" {
 				cfg += "external_id = " + ctx.ExternalID + "\n"
 			}
@@ -183,17 +244,9 @@ func activationFor(c *Credential, ctx *Context, f map[string]string, ctxDir stri
 		if creds != "" {
 			a.Files[filepath.Join("aws", "credentials")] = creds
 		}
-		if c.Kind == KindUser && f["sso_start_url"] != "" {
-			line := "aws sso login"
-			a.Posix = append(a.Posix, line)
-			a.Pwsh = append(a.Pwsh, line)
-		}
 
 	case "google":
-		if c.Kind == KindUser {
-			a.Posix = append(a.Posix, "gcloud auth login --quiet")
-			a.Pwsh = append(a.Pwsh, "gcloud auth login --quiet")
-		} else if f["credentials"] != "" {
+		if c.Kind != KindUser && f["credentials"] != "" {
 			keyPath := filepath.Join("gcloud", "key.json")
 			a.Files[keyPath] = f["credentials"]
 			full := filepath.Join(ctxDir, keyPath)

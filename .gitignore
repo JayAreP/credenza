@@ -1,3 +1,9 @@
 build/bin/
 frontend/wailsjs/
+installer/
+/credenza
+Credenza app icon design*
+credenza-brand/
+app.md
+cli.md
 .DS_Store

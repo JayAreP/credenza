@@ -32,42 +32,67 @@
 </div>
 
 <div id="main" class="hidden">
-  <nav>
-    <div class="brand"><img src="icon-128.png" alt=""> Credenza</div>
-    <button class="tab active" data-tab="contexts">Contexts</button>
-    <button class="tab" data-tab="creds">Credentials</button>
-    <button class="tab" data-tab="tools">Tools</button>
+  <header class="top">
+    <div class="brand">
+      <div class="brand-name">CREDENZA</div>
+      <div class="brand-sub" id="counts"></div>
+    </div>
     <div class="spacer"></div>
-    <span class="muted small" id="vault-path"></span>
-    <span class="muted small" id="build-ver"></span>
-  </nav>
+    <span class="status-pill" id="tools-pill"><i></i><span>Tools</span></span>
+  </header>
 
-  <section id="tab-contexts" class="tab-body">
-    <div class="row-head">
-      <h2>Contexts</h2>
-      <button onclick="showContextForm()">New context</button>
-    </div>
-    <div id="ctx-list"></div>
-  </section>
+  <div class="shell">
+    <aside class="rail">
+      <button class="tab active" data-tab="contexts">
+        <svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M7 9.5l3 2.5-3 2.5M12.5 15h4.5"/></svg>
+        <span>CONTEXTS</span>
+      </button>
+      <button class="tab" data-tab="creds">
+        <svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l8.5-8.5M16.5 6.5l2.5 2.5M14.5 8.5l2 2"/></svg>
+        <span>CREDENTIALS</span>
+      </button>
+      <button class="tab" data-tab="tools">
+        <svg viewBox="0 0 24 24"><path d="M14.5 6.5a4 4 0 0 0 5 5l-8.5 8.5a2.1 2.1 0 0 1-3-3l8.5-8.5a4 4 0 0 0-2-2z"/><path d="M14.5 6.5a4 4 0 0 1 4.8-2.8l-2.6 2.6.5 2.1 2.1.5 2.6-2.6a4 4 0 0 1-2.4 5.2"/></svg>
+        <span>TOOLS</span>
+      </button>
+    </aside>
 
-  <section id="tab-creds" class="tab-body hidden">
-    <div class="row-head">
-      <h2>Credentials</h2>
-      <div>
-        <button onclick="importCred()">Import JSON</button>
-        <button onclick="showCredForm()">New credential</button>
-      </div>
-    </div>
-    <div id="cred-list"></div>
-  </section>
+    <main class="page">
+      <section id="tab-contexts" class="tab-body">
+        <div class="row-head">
+          <h2>Contexts</h2>
+          <button onclick="showContextForm()">New context</button>
+        </div>
+        <div id="ctx-list"></div>
+      </section>
 
-  <section id="tab-tools" class="tab-body hidden">
-    <div class="row-head">
-      <h2>Tooling</h2>
-      <button onclick="loadTools()">Re-check</button>
-    </div>
-    <div id="tool-list">checking...</div>
-  </section>
+      <section id="tab-creds" class="tab-body hidden">
+        <div class="row-head">
+          <h2>Credentials</h2>
+          <div class="head-actions">
+            <button onclick="importCred()">Import JSON</button>
+            <button onclick="showCredForm()">New credential</button>
+          </div>
+        </div>
+        <div id="cred-list"></div>
+      </section>
+
+      <section id="tab-tools" class="tab-body hidden">
+        <div class="row-head">
+          <h2>Tooling</h2>
+          <button onclick="loadTools()">Re-check</button>
+        </div>
+        <div id="tool-list">checking...</div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="foot">
+    <span class="live"><i></i>Unlocked</span>
+    <span class="stat">Vault <b id="vault-path"></b></span>
+    <div class="spacer"></div>
+    <span class="stat">Build <b id="build-ver"></b></span>
+  </footer>
 </div>
 
 <div id="cred-form" class="modal hidden" onclick="if(event.target===this)hide('cred-form')">
@@ -75,11 +100,10 @@
     <div class="row-head">
       <h3 id="cred-title">New credential</h3>
       <div class="head-actions">
-        <button onclick="toggleCredHelp()">How do I get these?</button>
+        <button onclick="openCredHelp()">How do I get these?</button>
         <button onclick="hide('cred-form')">Close</button>
       </div>
     </div>
-    <div id="cred-help" class="hint hidden"></div>
     <div class="grid">
       <div><label>Name</label><input id="k-name" placeholder="FDP"></div>
       <div><label>Provider</label><select id="k-prov" onchange="renderFields()"></select></div>
@@ -102,7 +126,7 @@
 <div id="ctx-form" class="modal hidden" onclick="if(event.target===this)hide('ctx-form')">
   <div class="modal-body form">
     <div class="row-head">
-      <h3>New context</h3>
+      <h3 id="ctx-title">New context</h3>
       <button onclick="hide('ctx-form')">Close</button>
     </div>
     <div class="grid">
@@ -128,6 +152,63 @@
       <button onclick="hide('ctx-form')">Cancel</button>
     </div>
     <div class="err" id="ctx-err"></div>
+  </div>
+</div>
+
+<!-- sits over the cred form, locked like the rest -->
+<div id="cred-help" class="modal hidden help-modal">
+  <div class="modal-body form">
+    <div class="row-head">
+      <h3 id="help-title">How do I get these?</h3>
+      <button onclick="hide('cred-help')">Close</button>
+    </div>
+    <div id="help-vars" class="grid"></div>
+    <div id="help-body" class="hint"></div>
+  </div>
+</div>
+
+<div id="signin" class="modal hidden">
+  <div class="modal-body form">
+    <div class="row-head">
+      <h3 id="si-title">Sign in</h3>
+      <button id="si-close" onclick="closeSignIn()">Cancel</button>
+    </div>
+    <p id="si-status" class="muted"></p>
+    <div id="si-url-row" class="hidden">
+      <label>Open in the browser or profile you want</label>
+      <div class="si-line">
+        <a id="si-url" href="#" onclick="openSignInURL(); return false"></a>
+        <button onclick="copyText(signinURL)">Copy</button>
+      </div>
+    </div>
+    <div id="si-code-row" class="hidden">
+      <label>Code</label>
+      <div class="si-line">
+        <code id="si-code"></code>
+        <button onclick="copyText($('si-code').textContent)">Copy</button>
+      </div>
+    </div>
+    <div id="si-paste-row" class="hidden">
+      <label>Paste the verification code the browser shows</label>
+      <div class="si-line">
+        <input id="si-paste" autocomplete="off" spellcheck="false">
+        <button class="primary" onclick="sendSignInCode()">Submit</button>
+      </div>
+    </div>
+    <details class="si-out">
+      <summary>CLI output</summary>
+      <pre id="si-out"></pre>
+    </details>
+  </div>
+</div>
+
+<div id="pick" class="modal hidden">
+  <div class="modal-body form">
+    <div class="row-head">
+      <h3>Pick an AWS account</h3>
+      <button onclick="hide('pick')">Cancel</button>
+    </div>
+    <div id="pick-list"></div>
   </div>
 </div>
 

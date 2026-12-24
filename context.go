@@ -31,6 +31,9 @@ type Context struct {
 	Region       string `json:"region,omitempty"`
 	RoleARN      string `json:"roleArn,omitempty"`
 	ExternalID   string `json:"externalId,omitempty"`
+	// aws sso user principals land in one account + permission set
+	SSOAccountID string `json:"ssoAccount,omitempty"`
+	SSORoleName  string `json:"ssoRole,omitempty"`
 	Color        string `json:"color,omitempty"`
 	// "cli" (or blank) or "pwsh"
 	Shell string `json:"shell,omitempty"`

@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"sort"
 	"strings"
@@ -37,14 +38,23 @@ func WriteBootstrapPwsh(v *Vault, ctx *Context) (string, error) {
 	return writeBootstrapFor(v, ctx, ShellPwsh)
 }
 
-func writeBootstrapFor(v *Vault, ctx *Context, shell string) (string, error) {
+// Everything a session needs, short of the script. The app's own sign-in uses
+// this too so it lands in exactly the same dirs and env as the terminal.
+type session struct {
+	cred *Credential
+	dir  string
+	env  map[string]string
+	act  activation
+}
+
+func prepSession(v *Vault, ctx *Context) (*session, error) {
 	cred, fields, err := v.CredentialFields(ctx.CredentialID)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	dir, err := prepContextDir(ctx.ID)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 
 	env := redirectEnv(dir)
@@ -56,18 +66,27 @@ func writeBootstrapFor(v *Vault, ctx *Context, shell string) (string, error) {
 	act := activationFor(cred, ctx, fields, dir)
 	for rel, content := range act.Files {
 		if err := writeFile600(filepath.Join(dir, rel), content); err != nil {
-			return "", err
+			return nil, err
 		}
 	}
 
 	if ctx.Strict {
 		home := filepath.Join(dir, "home")
 		if err := os.MkdirAll(home, 0o700); err != nil {
-			return "", err
+			return nil, err
 		}
 		env["HOME"] = home
 		env["USERPROFILE"] = home
 	}
+	return &session{cred: cred, dir: dir, env: env, act: act}, nil
+}
+
+func writeBootstrapFor(v *Vault, ctx *Context, shell string) (string, error) {
+	s, err := prepSession(v, ctx)
+	if err != nil {
+		return "", err
+	}
+	dir, env, act := s.dir, s.env, s.act
 
 	if shell != ShellPwsh && runtime.GOOS != "windows" {
 		return writePosixBootstrap(dir, ctx, env, act)
@@ -125,23 +144,31 @@ func writePosixBootstrap(dir string, ctx *Context, env map[string]string, act ac
 	// rc files chain to the user's own so the session still feels like their shell.
 	// prompt has to reflect a failed login - a shell that says [prod] while not
 	// actually signed in is worse than no marker at all.
-	zrc := fmt.Sprintf(`[ -f "$HOME/.zshrc" ] && source "$HOME/.zshrc"
-if [ "$CREDENZA_AUTH" = failed ]; then
+	// user rc can stomp our env (export AWS_PROFILE=... is the usual one) so
+	// stash it before and put it back after. names only, no values in the file
+	var stash, restore strings.Builder
+	for _, k := range sortedKeys(env) {
+		fmt.Fprintf(&stash, "_credenza_%s=\"$%s\"\n", k, k)
+		fmt.Fprintf(&restore, "export %s=\"$_credenza_%s\"; unset _credenza_%s\n", k, k, k)
+	}
+
+	zrc := fmt.Sprintf(`%s[ -f "$HOME/.zshrc" ] && source "$HOME/.zshrc"
+%sif [ "$CREDENZA_AUTH" = failed ]; then
   PROMPT='%%F{red}[%s: NOT AUTHED]%%f '$PROMPT
 else
   PROMPT='%%F{%s}[%s]%%f '$PROMPT
 fi
-`, ctx.Name, color, ctx.Name)
+`, stash.String(), restore.String(), ctx.Name, color, ctx.Name)
 	if err := writeFile600(filepath.Join(shellDir, ".zshrc"), zrc); err != nil {
 		return "", err
 	}
-	brc := fmt.Sprintf(`[ -f "$HOME/.bashrc" ] && . "$HOME/.bashrc"
-if [ "$CREDENZA_AUTH" = failed ]; then
+	brc := fmt.Sprintf(`%s[ -f "$HOME/.bashrc" ] && . "$HOME/.bashrc"
+%sif [ "$CREDENZA_AUTH" = failed ]; then
   PS1='[%s: NOT AUTHED] '$PS1
 else
   PS1='[%s] '$PS1
 fi
-`, ctx.Name, ctx.Name)
+`, stash.String(), restore.String(), ctx.Name, ctx.Name)
 	if err := writeFile600(filepath.Join(shellDir, "bashrc"), brc); err != nil {
 		return "", err
 	}
@@ -161,10 +188,17 @@ fi
 	// Output goes to a log - the CLIs dump enormous tracebacks and they bury the
 	// one line that actually says what went wrong.
 	b.WriteString("\nCREDENZA_AUTH=ok\n")
-	if len(act.Posix) > 0 {
+	if len(act.Posix) > 0 || act.Login != nil {
 		fmt.Fprintf(&b, "CREDENZA_LOG=%s\n", shq(filepath.Join(dir, "activation.log")))
 		b.WriteString(": > \"$CREDENZA_LOG\"\n\n")
 		b.WriteString("credenza_auth() {\n")
+		// cached session first. sign-in output stays on the terminal, it has the
+		// url and code you need
+		if act.Login != nil {
+			fmt.Fprintf(&b, "  if ! %s >/dev/null 2>&1; then\n", shJoin(act.Probe))
+			b.WriteString("    echo 'credenza: not signed in, starting sign-in' >&2\n")
+			fmt.Fprintf(&b, "    %s || return 1\n  fi\n", shJoin(act.Login))
+		}
 		for _, line := range act.Posix {
 			fmt.Fprintf(&b, "  %s >>\"$CREDENZA_LOG\" 2>&1 || return 1\n", line)
 		}
@@ -202,11 +236,16 @@ func writePwshBootstrap(dir string, ctx *Context, env map[string]string, act act
 	}
 
 	b.WriteString("\n$env:CREDENZA_AUTH = 'ok'\n")
-	if len(act.Pwsh) > 0 {
+	if len(act.Pwsh) > 0 || act.Login != nil {
 		fmt.Fprintf(&b, "$env:CREDENZA_LOG = %s\n", psq(filepath.Join(dir, "activation.log")))
 		b.WriteString("Remove-Item $env:CREDENZA_LOG -ErrorAction SilentlyContinue\n")
 		fmt.Fprintf(&b, "Write-Host 'credenza: authenticating %s...' -ForegroundColor DarkGray\n", ctx.Name)
 		b.WriteString("try {\n")
+		if act.Login != nil {
+			fmt.Fprintf(&b, "  %s *> $null\n  if ($LASTEXITCODE -ne 0) {\n", psJoin(act.Probe))
+			b.WriteString("    Write-Host 'credenza: not signed in, starting sign-in' -ForegroundColor DarkGray\n")
+			fmt.Fprintf(&b, "    %s\n    if ($LASTEXITCODE -ne 0) { throw }\n  }\n", psJoin(act.Login))
+		}
 		for _, line := range act.Pwsh {
 			fmt.Fprintf(&b, "  %s *>> $env:CREDENZA_LOG\n  if ($LASTEXITCODE -ne 0) { throw }\n", line)
 		}
@@ -263,4 +302,31 @@ function global:prompt {
 		return "", err
 	}
 	return path, nil
+}
+
+// argv back into a command line, quoting only what needs it
+var plainArg = regexp.MustCompile(`^[A-Za-z0-9_@%+=:,./-]+$`)
+
+func shJoin(argv []string) string {
+	out := make([]string, len(argv))
+	for i, a := range argv {
+		if plainArg.MatchString(a) {
+			out[i] = a
+		} else {
+			out[i] = shq(a)
+		}
+	}
+	return strings.Join(out, " ")
+}
+
+func psJoin(argv []string) string {
+	out := make([]string, len(argv))
+	for i, a := range argv {
+		if plainArg.MatchString(a) {
+			out[i] = a
+		} else {
+			out[i] = psq(a)
+		}
+	}
+	return strings.Join(out, " ")
 }
