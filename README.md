@@ -6,9 +6,7 @@ Stores your cloud credentials and opens a terminal that's already signed in to t
 
 ## Install
 
-Get the setup exe or the dmg from [Releases](https://github.com/JayAreP/credenza/releases/latest).
-
-Neither is signed. On Windows, click More info, then Run anyway. On a Mac (Apple Silicon), go to System Settings, Privacy & Security, and click Open Anyway.
+Get the setup exe or the dmg (Apple Silicon) from [Releases](https://github.com/JayAreP/credenza/releases/latest).
 
 ## How it works
 
