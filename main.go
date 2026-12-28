@@ -15,6 +15,8 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
+const writeCLIArg = "--write-cli"
+
 // One binary, two faces. Run as credenzacli (mac symlink, or the console build on
 // windows) it's the cli, anything else is the UI. The old do-everything cli
 // (init, cred add, ctx add, doctor) is gone - that's UI only now.
@@ -22,6 +24,13 @@ func main() {
 	name := strings.TrimSuffix(strings.ToLower(filepath.Base(os.Args[0])), ".exe")
 	if name == "credenzacli" {
 		os.Exit(runCLI(os.Args[1:]))
+	}
+	// the app reruns itself elevated with this when it lives in Program Files
+	if len(os.Args) == 2 && os.Args[1] == writeCLIArg {
+		if err := writeCLI(); err != nil {
+			os.Exit(1)
+		}
+		return
 	}
 	runGUI()
 }

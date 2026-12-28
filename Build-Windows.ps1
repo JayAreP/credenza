@@ -27,7 +27,7 @@ if (-not $SkipTests) {
 
 # datestamp version, shows in the app header
 $stamp = if ($Version) { $Version } else { Get-Date -Format 'yyyyMMdd-HHmmss' }
-$wailsArgs = @('build', '-platform', "windows/$Arch", '-ldflags', "-X main.buildVersion=$stamp")
+$wailsArgs = @('build', '-trimpath', '-platform', "windows/$Arch", '-ldflags', "-X main.buildVersion=$stamp")
 if ($Clean) { $wailsArgs += '-clean' }
 
 & $wails @wailsArgs

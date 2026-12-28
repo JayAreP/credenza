@@ -228,9 +228,12 @@ func (a *App) Launch(id string) error {
 
 // Write the script but don't open anything - lets you read what a context will
 // do before trusting it.
-func (a *App) PreviewContext(id string) (string, error) {
+func (a *App) PreviewContext(id, lockPass string) (string, error) {
 	v, err := a.vault()
 	if err != nil {
+		return "", err
+	}
+	if err := v.CheckLock(lockPass); err != nil {
 		return "", err
 	}
 	ctx, err := v.FindContext(id)
@@ -267,3 +270,5 @@ func (a *App) Version() string { return buildVersion }
 func (a *App) CLIStatus() CLIStatus { return GetCLIStatus() }
 
 func (a *App) InstallCLI() error { return InstallCLI() }
+
+func (a *App) UpdateCLI() error { return UpdateCLI() }

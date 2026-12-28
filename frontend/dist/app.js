@@ -39,6 +39,8 @@ async function enterApp() {
   renderFields();
   await loadCreds();
   await loadContexts();
+  await loadLock();
+  if (lock.reset) showLockForm();
   loadTools();
 }
 
@@ -479,6 +481,45 @@ async function delCred(id) {
   catch (e) { toast(String(e), true); }
 }
 
+// ---- secrets lock ----
+
+let lock = { set: false, reset: false };
+
+async function loadLock() {
+  lock = await api().LockStatus();
+  const on = lock.set && !lock.reset;
+  $('lock-btn').classList.toggle('on', on);
+  $('lock-btn').title = on ? 'Change secrets password' : 'Set secrets password';
+  $('lock-shackle').setAttribute('d', on ? 'M8 11V7.5a4 4 0 0 1 8 0V11' : 'M8 11V7.5a4 4 0 0 1 7.6-1.7');
+}
+
+// new install or a reset: no way out of it until there's a password
+function showLockForm() {
+  const change = lock.set && !lock.reset;
+  $('lock-title').textContent = change ? 'Change secrets password' : 'Set secrets password';
+  ['lock-cur', 'lock-new', 'lock-again'].forEach(i => $(i).value = '');
+  $('lock-err').textContent = '';
+  $('lock-cur-row').classList.toggle('hidden', !change);
+  $('lock-close').classList.toggle('hidden', lock.reset);
+  $('lock-cancel').classList.toggle('hidden', lock.reset);
+  show('lock-form');
+  $(change ? 'lock-cur' : 'lock-new').focus();
+}
+
+async function saveLock() {
+  if ($('lock-new').value !== $('lock-again').value) {
+    $('lock-err').textContent = "passwords don't match";
+    return;
+  }
+  try {
+    await api().SetLock($('lock-cur').value, $('lock-new').value);
+    ['lock-cur', 'lock-new', 'lock-again'].forEach(i => $(i).value = '');
+    hide('lock-form');
+    await loadLock();
+    toast('secrets password saved');
+  } catch (e) { $('lock-err').textContent = e; }
+}
+
 // ---- contexts ----
 
 // A target means something different per cloud - asking for a subscription when
@@ -541,7 +582,8 @@ function clearContextForm() {
 }
 
 // cred is locked on edit, swapping it would strand the cached session
-function editContext(id) {
+// not editContext, thats a built-in element property and onclick finds it first
+function editCtx(id) {
   const c = ctxs.find(x => x.id === id);
   if (!c) return;
   clearContextForm();
@@ -625,7 +667,7 @@ async function loadContexts() {
       </div>
       ${cred && cred.provider === 'aws' && cred.kind === 'user' && c.ssoAccount
         ? `<button onclick="switchAccount('${c.id}')">Switch account</button>` : ''}
-      <button onclick="editContext('${c.id}')">Edit</button>
+      <button onclick="editCtx('${c.id}')">Edit</button>
       <button onclick="preview('${c.id}')">Preview</button>
       <button onclick="purge('${c.id}')">Sign out</button>
       <button class="danger" onclick="delCtx('${c.id}')">Delete</button>
@@ -765,11 +807,32 @@ async function sendSignInCode() {
   } catch (e) { toast(String(e), true); }
 }
 
+let previewCtx = null;
+
 async function preview(id) {
+  if (lock.set) {
+    previewCtx = id;
+    $('ask-pass').value = '';
+    $('ask-err').textContent = '';
+    show('lock-ask');
+    $('ask-pass').focus();
+    return;
+  }
+  try { await openPreview(id, ''); }
+  catch (e) { toast(String(e), true); }
+}
+
+async function openPreview(id, pass) {
+  $('preview-body').textContent = await api().PreviewContext(id, pass);
+  show('preview');
+}
+
+async function unlockPreview() {
   try {
-    $('preview-body').textContent = await api().PreviewContext(id);
-    show('preview');
-  } catch (e) { toast(String(e), true); }
+    await openPreview(previewCtx, $('ask-pass').value);
+    hide('lock-ask');
+  } catch (e) { $('ask-err').textContent = e; }
+  $('ask-pass').value = '';
 }
 
 async function purge(id) {
@@ -829,13 +892,19 @@ async function loadTools() {
 // credenzacli on PATH. mac links it from here, windows gets it from the installer
 async function cliRow() {
   let st;
-  try { st = await api().CLIStatus(); } catch (e) { return ''; }
-  const pill = st.installed
-    ? '<span class="pill ok">installed</span>'
-    : '<span class="pill bad">not installed</span>';
-  const btn = st.canInstall && !st.installed
-    ? '<button onclick="installCli(this)">Install</button>' : '';
-  const sub = st.installed ? st.path : (st.note || '');
+  try {
+    st = await api().CLIStatus();
+    if (st.outdated && st.autoUpdate) {
+      await api().UpdateCLI().catch(e => toast('credenzacli update failed: ' + e, true));
+      st = await api().CLIStatus();
+    }
+  } catch (e) { return ''; }
+  let pill = `<span class="pill ok">${esc(st.version || 'installed')}</span>`;
+  if (st.outdated) pill = `<span class="pill warn">${esc(st.version || 'missing')}</span>`;
+  else if (!st.installed) pill = '<span class="pill bad">not installed</span>';
+  const btn = (st.outdated ? '<button onclick="updateCli(this)">Update</button>' : '')
+    + (st.canInstall && !st.installed ? '<button onclick="installCli(this)">Install</button>' : '');
+  const sub = st.note || st.path;
   return `<div class="tool-group">Command line</div>
     <div class="item tool">
       <div class="tool-row">
@@ -859,6 +928,20 @@ async function installCli(btn) {
     showInstallErr({ label: 'credenzacli' }, 'install', '', String(e));
     btn.disabled = false;
     btn.textContent = 'Install';
+  }
+}
+
+async function updateCli(btn) {
+  btn.disabled = true;
+  btn.textContent = 'Updating...';
+  try {
+    await api().UpdateCLI();
+    toast('credenzacli updated');
+    await loadTools();
+  } catch (e) {
+    showInstallErr({ label: 'credenzacli' }, 'update', '', String(e));
+    btn.disabled = false;
+    btn.textContent = 'Update';
   }
 }
 

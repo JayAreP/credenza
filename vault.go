@@ -28,6 +28,9 @@ type vaultFile struct {
 	WrappedDEK sealed                `json:"wrappedDek"`
 	Creds      map[string]storedCred `json:"credentials"`
 	Contexts   map[string]Context    `json:"contexts"`
+	Lock       *secretsLock          `json:"lock,omitempty"`
+	// flip to true by hand if the password is lost, the app asks for a new one
+	ResetLock bool `json:"resetLockString"`
 }
 
 type Vault struct {
@@ -86,6 +89,7 @@ func InitVault(passphrase string) (*Vault, error) {
 			WrappedDEK: wrapped,
 			Creds:      map[string]storedCred{},
 			Contexts:   map[string]Context{},
+			ResetLock:  true, // new install, app asks for one
 		},
 	}
 	return v, v.Save()

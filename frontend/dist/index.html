@@ -70,6 +70,9 @@
         <div class="row-head">
           <h2>Credentials</h2>
           <div class="head-actions">
+            <button id="lock-btn" class="icon-btn" onclick="showLockForm()" aria-label="Secrets password">
+              <svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path id="lock-shackle" d="M8 11V7.5a4 4 0 0 1 7.6-1.7"/></svg>
+            </button>
             <button onclick="importCred()">Import JSON</button>
             <button onclick="showCredForm()">New credential</button>
           </div>
@@ -210,6 +213,39 @@
     </div>
     <div id="pick-list"></div>
   </div>
+</div>
+
+<div id="lock-form" class="modal hidden">
+  <form class="modal-body form lock-body" onsubmit="saveLock(); return false">
+    <div class="row-head">
+      <h3 id="lock-title">Set secrets password</h3>
+      <button type="button" id="lock-close" onclick="hide('lock-form')">Close</button>
+    </div>
+    <p class="muted">Asked for before a context preview or credenzacli dump.</p>
+    <div id="lock-cur-row"><label>Current password</label><input type="password" id="lock-cur"></div>
+    <div><label>New password</label><input type="password" id="lock-new"></div>
+    <div><label>New password again</label><input type="password" id="lock-again"></div>
+    <div class="actions">
+      <button type="submit" class="primary">Save</button>
+      <button type="button" id="lock-cancel" onclick="hide('lock-form')">Cancel</button>
+    </div>
+    <div class="err" id="lock-err"></div>
+  </form>
+</div>
+
+<div id="lock-ask" class="modal hidden">
+  <form class="modal-body form lock-body" onsubmit="unlockPreview(); return false">
+    <div class="row-head">
+      <h3>Secrets password</h3>
+      <button type="button" onclick="hide('lock-ask')">Close</button>
+    </div>
+    <div><label>Password</label><input type="password" id="ask-pass"></div>
+    <div class="actions">
+      <button type="submit" class="primary">Show preview</button>
+      <button type="button" onclick="hide('lock-ask')">Cancel</button>
+    </div>
+    <div class="err" id="ask-err"></div>
+  </form>
 </div>
 
 <div id="preview" class="modal hidden">

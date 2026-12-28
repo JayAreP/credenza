@@ -367,6 +367,20 @@ label.check .muted { margin-left: 4px; }
 .hint ol li b { color: var(--text-primary); font-weight: 600; }
 .hint code.cmd { line-height: 1.6; }
 
+/* secrets lock */
+.icon-btn { padding: 0 7px; display: inline-flex; align-items: center; }
+.icon-btn svg {
+  width: 16px; height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-btn.on { color: var(--accent); }
+.modal-body.form.lock-body { max-width: 420px; }
+.lock-body > div:not(.row-head):not(.actions):not(.err) { margin-top: 12px; }
+
 /* help modal stacks over the cred form */
 .help-modal { z-index: 1100; }
 .help-modal .modal-body { max-width: 760px; }

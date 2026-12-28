@@ -27,11 +27,21 @@ func GetCLIStatus() CLIStatus {
 		st.Note = "not linked yet"
 	case target != self:
 		st.Note = "points at a different copy: " + target
+		st.Version = cliVersion(cliLink)
+		// relinking fixes both, so only offer one button
+		st.Outdated = cliOutdated(st.Version)
+		st.CanInstall = !st.Outdated
 	default:
 		st.Installed = true
+		st.Version = buildVersion
 	}
 	return st
 }
+
+// it's a link to the app, so pointing it here is the update
+func UpdateCLI() error { return InstallCLI() }
+
+func writeCLI() error { return errors.New("windows only") }
 
 // mac/linux: symlink to this binary. main() sees the name and runs the cli
 func InstallCLI() error {
